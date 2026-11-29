@@ -6,11 +6,11 @@ import { createBackupFile, exportBackup, restoreBackup } from './backup-repo'
 beforeEach(async () => {
   await clearDb()
   await db.table('pavilions').put({ id: 'p', name: 'П' })
-  await db.table('shops').put({ id: 's', pavilionId: 'p', name: 'S', phone: '' })
-  await db.table('employees').put({ id: 'e', shopId: 's', name: 'E' })
+  await db.table('shops').put({ id: 's', pavilionId: 'p', name: 'S' })
+  await db.table('persons').put({ id: 'h', shopId: 's', name: 'H', phone: '' })
   await db.table('transactions').bulkPut([
-    { id: 't2', shopId: 's', type: 'payment', amount: 5, createdAt: 2 },
-    { id: 't1', shopId: 's', type: 'taken', amount: 10, createdAt: 1, cancelledAt: 3 },
+    { id: 't2', personId: 'h', type: 'payment', amount: 5, createdAt: 2 },
+    { id: 't1', personId: 'h', type: 'taken', amount: 10, createdAt: 1, cancelledAt: 3 },
   ])
 })
 

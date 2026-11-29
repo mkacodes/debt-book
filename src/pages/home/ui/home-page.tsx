@@ -1,70 +1,49 @@
 import { useUnit } from 'effector-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { $pavilions, $pavilionsById } from '@/entities/pavilion'
-import type { Shop } from '@/entities/shop'
-import { $shops, $shopsById, ShopAvatar } from '@/entities/shop'
-import { DebtHero, DebtLabel, debtStatus } from '@/entities/transaction'
+import { $persons, searchPersons } from '@/entities/person'
+import { $shops, $shopsById } from '@/entities/shop'
+import {
+  $personStats,
+  $transactions,
+  DebtHero,
+  DebtLabel,
+  debtStatus,
+  statsOf,
+  summarizeTransactions,
+  totalsFor,
+} from '@/entities/transaction'
 import { ReportReminder } from '@/features/send-report'
-import { formatLongDate } from '@/shared/lib/date'
+import { dayRange, formatLongDate } from '@/shared/lib/date'
 import { formatAmount } from '@/shared/lib/money'
 import { navigate } from '@/shared/lib/router'
-import { IconPlus, IconSearch, IconSend, IconSettings, Screen } from '@/shared/ui'
-import {
-  $debts,
-  $query,
-  $recentShopIds,
-  $results,
-  $summary,
-  homeOpened,
-  queryChanged,
-} from '../model/home'
+import { badgeText, countLabel, initials } from '@/shared/lib/text'
+import { Avatar, IconPlus, IconSearch, IconSend, IconSettings, ListRow, Screen } from '@/shared/ui'
+
+const RESULTS_LIMIT = 30
 
 export function HomePage() {
-  const [query, results, recentIds, debts, summary, shops, shopsById, pavilions, pavilionsById] =
-    useUnit([
-      $query,
-      $results,
-      $recentShopIds,
-      $debts,
-      $summary,
-      $shops,
-      $shopsById,
-      $pavilions,
-      $pavilionsById,
-    ])
-  const [onOpened, onQuery, go] = useUnit([homeOpened, queryChanged, navigate])
-  const [showAll, setShowAll] = useState(false)
+  const [pavilions, pavilionsById, shops, shopsById, persons, stats, transactions, go] = useUnit([
+    $pavilions,
+    $pavilionsById,
+    $shops,
+    $shopsById,
+    $persons,
+    $personStats,
+    $transactions,
+    navigate,
+  ])
+  const [query, setQuery] = useState('')
   const [today] = useState(() => new Date())
 
-  useEffect(() => {
-    onOpened(today.getTime())
-  }, [onOpened, today])
-
-  const recent = recentIds.flatMap((id) => shopsById.get(id) ?? [])
-  const hasQuery = query.trim() !== ''
-
-  const renderShop = (shop: Shop) => {
-    const debt = debts.get(shop.id)
-    return (
-      <li key={shop.id}>
-        <button
-          type="button"
-          className="shop-row"
-          onClick={() => go({ name: 'shop', shopId: shop.id })}
-        >
-          <ShopAvatar
-            name={shop.name}
-            tone={debt === undefined ? 'settled' : debtStatus(debt).kind}
-          />
-          <span className="shop-row__text">
-            <span className="shop-row__name">{shop.name}</span>
-            <span className="shop-row__meta">{pavilionsById.get(shop.pavilionId)?.name}</span>
-          </span>
-          {debt !== undefined && <DebtLabel debt={debt} />}
-        </button>
-      </li>
-    )
+  const summary = summarizeTransactions(transactions, dayRange(today))
+  const placeOf = (shopId: string) => {
+    const shop = shopsById.get(shopId)
+    const pavilion = shop ? pavilionsById.get(shop.pavilionId) : undefined
+    return [shop?.name, pavilion?.name].filter(Boolean).join(' · ')
   }
+  const results = searchPersons(persons, query, (p) => placeOf(p.shopId)).slice(0, RESULTS_LIMIT)
+  const hasQuery = query.trim() !== ''
 
   return (
     <Screen
@@ -85,9 +64,9 @@ export function HomePage() {
           <button
             type="button"
             className="btn btn--secondary btn--big"
-            onClick={() => go({ name: 'newShop' })}
+            onClick={() => go({ name: 'newPavilion' })}
           >
-            <IconPlus size={22} /> Магазин
+            <IconPlus size={22} /> Павильон
           </button>
           <button
             type="button"
@@ -99,13 +78,11 @@ export function HomePage() {
         </div>
       }
     >
-      {summary && (
-        <DebtHero debt={summary.debt} caption="Вам должны всего" align="start">
-          Сегодня взяли <b className="on-dark-taken">{formatAmount(summary.takenToday)}</b>
-          {' · '}
-          оплатили <b className="on-dark-payment">{formatAmount(summary.paidToday)}</b>
-        </DebtHero>
-      )}
+      <DebtHero debt={summary.debt} caption="Вам должны всего" align="start">
+        Сегодня в долг <b className="on-dark-taken">{formatAmount(summary.takenToday)}</b>
+        {' · '}
+        оплатили <b className="on-dark-payment">{formatAmount(summary.paidToday)}</b>
+      </DebtHero>
 
       <ReportReminder onOpen={() => go({ name: 'report' })} />
 
@@ -114,70 +91,80 @@ export function HomePage() {
         <input
           type="search"
           value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          placeholder="Найти магазин"
-          aria-label="Найти магазин"
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Найти человека"
+          aria-label="Найти человека"
           autoComplete="off"
         />
       </label>
 
-      {hasQuery && (
+      {hasQuery ? (
         <section className="group">
           {results.length > 0 ? (
-            <ul className="list">{results.map(renderShop)}</ul>
+            <ul className="list">
+              {results.map((person) => {
+                const debt = statsOf(stats, person.id).debt
+                return (
+                  <ListRow
+                    key={person.id}
+                    leading={<Avatar text={initials(person.name)} tone={debtStatus(debt).kind} />}
+                    title={person.name}
+                    subtitle={placeOf(person.shopId)}
+                    trailing={<DebtLabel debt={debt} />}
+                    onClick={() => go({ name: 'person', personId: person.id })}
+                  />
+                )
+              })}
+            </ul>
           ) : (
-            <p className="muted">Магазин «{query.trim()}» не найден.</p>
+            <p className="empty">Никого не нашли по запросу «{query.trim()}».</p>
           )}
-          <button
-            type="button"
-            className="btn btn--dashed btn--big"
-            onClick={() => go({ name: 'newShop', initialName: query.trim() })}
-          >
-            <IconPlus size={22} /> Создать магазин «{query.trim()}»
-          </button>
         </section>
-      )}
-
-      {!hasQuery && (
-        <>
-          {shops.length === 0 && (
+      ) : (
+        <section className="group">
+          <h2 className="group__title group__title--ink">Павильоны</h2>
+          {pavilions.length === 0 ? (
             <p className="empty">
-              Магазинов пока нет. Нажмите «Магазин» внизу, чтобы добавить первый.
+              Павильонов пока нет. Нажмите «Павильон» внизу, чтобы добавить первый, или загрузите
+              пример в{' '}
+              <button type="button" className="link-btn" onClick={() => go({ name: 'settings' })}>
+                настройках
+              </button>
+              .
             </p>
+          ) : (
+            <ul className="list">
+              {pavilions.map((pavilion) => {
+                const shopIds = new Set(
+                  shops.filter((s) => s.pavilionId === pavilion.id).map((s) => s.id),
+                )
+                const totals = totalsFor(
+                  persons.filter((p) => shopIds.has(p.shopId)).map((p) => p.id),
+                  stats,
+                )
+                const debtors =
+                  totals.debtors > 0
+                    ? countLabel(totals.debtors, ['должник', 'должника', 'должников'])
+                    : 'никто не должен'
+                return (
+                  <ListRow
+                    key={pavilion.id}
+                    leading={
+                      <Avatar
+                        text={badgeText(pavilion.name)}
+                        tone={totals.debt > 0 ? 'ink' : 'settled'}
+                      />
+                    }
+                    title={pavilion.name}
+                    subtitle={`${countLabel(shopIds.size, ['магазин', 'магазина', 'магазинов'])} · ${debtors}`}
+                    trailing={<DebtLabel debt={totals.debt} />}
+                    onClick={() => go({ name: 'pavilion', pavilionId: pavilion.id })}
+                  />
+                )
+              })}
+            </ul>
           )}
-
-          {recent.length > 0 && (
-            <section className="group">
-              <div className="group__head">
-                <h2 className="group__title group__title--ink">Недавние</h2>
-                {!showAll && (
-                  <button type="button" className="link-btn" onClick={() => setShowAll(true)}>
-                    Все магазины
-                  </button>
-                )}
-              </div>
-              <ul className="list">{recent.map(renderShop)}</ul>
-            </section>
-          )}
-
-          {shops.length > 0 && recent.length === 0 && !showAll && (
-            <button type="button" className="link-btn" onClick={() => setShowAll(true)}>
-              Все магазины ({shops.length})
-            </button>
-          )}
-
-          {showAll &&
-            pavilions.map((pavilion) => {
-              const inPavilion = shops.filter((s) => s.pavilionId === pavilion.id)
-              if (inPavilion.length === 0) return null
-              return (
-                <section key={pavilion.id} className="group">
-                  <h2 className="group__title">{pavilion.name}</h2>
-                  <ul className="list">{inPavilion.map(renderShop)}</ul>
-                </section>
-              )
-            })}
-        </>
+        </section>
       )}
     </Screen>
   )

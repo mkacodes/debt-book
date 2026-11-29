@@ -1,12 +1,14 @@
 import { useUnit } from 'effector-react'
-import { $employeesById } from '@/entities/employee'
+import { $pavilionsById } from '@/entities/pavilion'
+import { $personsById } from '@/entities/person'
 import { $shopsById } from '@/entities/shop'
 import {
-  $lastActiveTransaction,
-  $shopDebt,
+  $personStats,
+  $transactions,
   cancelTransactionFx,
-  debtStatus,
-  describeTransaction,
+  debtText,
+  findLastActive,
+  statsOf,
 } from '@/entities/transaction'
 import { formatWhen } from '@/shared/lib/date'
 import { errorMessage } from '@/shared/lib/errors'
@@ -15,37 +17,36 @@ import { back } from '@/shared/lib/router'
 import { showToast } from '@/shared/lib/toast'
 import { IconUndo, Screen } from '@/shared/ui'
 
-function debtText(debt: number): string {
-  const status = debtStatus(debt)
-  if (status.kind === 'debt') return formatMoney(status.amount)
-  if (status.kind === 'overpaid') return `переплата ${formatMoney(status.amount)}`
-  return 'долга нет'
-}
+/** Подтверждение отмены последней операции человека: что, сумма, кто, где, время. */
+export function CancelLastPage({ personId }: { readonly personId: string }) {
+  const [personsById, shopsById, pavilionsById, transactions, stats, cancel, pending, goBack] =
+    useUnit([
+      $personsById,
+      $shopsById,
+      $pavilionsById,
+      $transactions,
+      $personStats,
+      cancelTransactionFx,
+      cancelTransactionFx.pending,
+      back,
+    ])
+  const person = personsById.get(personId)
+  const last = findLastActive(transactions, personId)
 
-/** Подтверждение отмены последней операции магазина: что, сумма, магазин, время. */
-export function CancelLastPage({ shopId }: { readonly shopId: string }) {
-  const [shopsById, employeesById, last, debt, cancel, pending, goBack] = useUnit([
-    $shopsById,
-    $employeesById,
-    $lastActiveTransaction,
-    $shopDebt,
-    cancelTransactionFx,
-    cancelTransactionFx.pending,
-    back,
-  ])
-  const shop = shopsById.get(shopId)
-
-  if (!shop || !last) {
+  if (!person || !last) {
     return (
       <Screen title="Отмена операции" onBack={goBack}>
-        <p className="empty">У этого магазина нет операций, которые можно отменить.</p>
+        <p className="empty">Нет операций, которые можно отменить.</p>
       </Screen>
     )
   }
 
   const transaction = last
-  const employee = transaction.employeeId ? employeesById.get(transaction.employeeId) : undefined
-  const debtAfter = debt - (transaction.type === 'taken' ? transaction.amount : -transaction.amount)
+  const shop = shopsById.get(person.shopId)
+  const pavilion = shop ? pavilionsById.get(shop.pavilionId) : undefined
+  const debt = statsOf(stats, personId).debt
+  const debtAfter =
+    transaction.type === 'taken' ? debt - transaction.amount : debt + transaction.amount
 
   async function confirm() {
     try {
@@ -87,25 +88,24 @@ export function CancelLastPage({ shopId }: { readonly shopId: string }) {
 
       <dl className="details">
         <dt>Что</dt>
-        <dd>{describeTransaction(transaction)}</dd>
+        <dd>
+          {transaction.type === 'taken' ? 'Долг' : 'Оплата'}
+          {transaction.note && `: ${transaction.note}`}
+        </dd>
         <dt>Сумма</dt>
         <dd className={`details__amount details__amount--${transaction.type}`}>
           {formatMoney(transaction.amount)}
         </dd>
-        <dt>Магазин</dt>
-        <dd>{shop.name}</dd>
+        <dt>Кто</dt>
+        <dd>{person.name}</dd>
+        <dt>Где</dt>
+        <dd>{[shop?.name, pavilion?.name].filter(Boolean).join(', ')}</dd>
         <dt>Время</dt>
         <dd>{formatWhen(transaction.createdAt)}</dd>
-        {employee && (
-          <>
-            <dt>Кто</dt>
-            <dd>{employee.name}</dd>
-          </>
-        )}
       </dl>
 
       <div className="after">
-        <span>Долг после отмены</span>
+        <span>После отмены</span>
         <b>{debtText(debtAfter)}</b>
       </div>
     </Screen>

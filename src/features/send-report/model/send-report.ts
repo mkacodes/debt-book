@@ -1,6 +1,8 @@
 import { attach, combine, createEffect, createEvent, createStore, sample } from 'effector'
 import { $pavilions } from '@/entities/pavilion'
 import type { Pavilion } from '@/entities/pavilion'
+import { $persons } from '@/entities/person'
+import type { Person } from '@/entities/person'
 import { $shops } from '@/entities/shop'
 import type { Shop } from '@/entities/shop'
 import { listAllTransactions } from '@/entities/transaction'
@@ -46,14 +48,15 @@ sample({ clock: telegramConfigSaved, source: $telegramConfig, target: saveConfig
 interface Directory {
   readonly pavilions: readonly Pavilion[]
   readonly shops: readonly Shop[]
+  readonly persons: readonly Person[]
 }
 
-async function buildReportFor({ pavilions, shops }: Directory, date: Date): Promise<DailyReport> {
+async function buildReportFor(directory: Directory, date: Date): Promise<DailyReport> {
   const transactions = await listAllTransactions()
-  return buildDailyReport({ pavilions, shops, transactions, range: dayRange(date) })
+  return buildDailyReport({ ...directory, transactions, range: dayRange(date) })
 }
 
-const $directory = combine({ pavilions: $pavilions, shops: $shops })
+const $directory = combine({ pavilions: $pavilions, shops: $shops, persons: $persons })
 
 /** Предпросмотр отчёта на экране перед отправкой. Параметр — «сейчас» (мс). */
 export const loadTodayReportFx = attach({

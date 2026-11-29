@@ -7,7 +7,7 @@ const pavilions = () => db.table<Pavilion, string>('pavilions')
 /** Все павильоны по алфавиту. */
 export async function listPavilions(): Promise<Pavilion[]> {
   const list = await pavilions().toArray()
-  return list.sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+  return list.sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }))
 }
 
 export async function createPavilion(name: string): Promise<Pavilion> {

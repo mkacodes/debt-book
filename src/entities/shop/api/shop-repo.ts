@@ -1,5 +1,5 @@
 import { db } from '@/shared/api'
-import { normalizeName, requireName } from '@/shared/lib/text'
+import { requireName } from '@/shared/lib/text'
 import type { Shop } from '../model/types'
 
 const shops = () => db.table<Shop, string>('shops')
@@ -7,17 +7,12 @@ const shops = () => db.table<Shop, string>('shops')
 export interface NewShop {
   readonly pavilionId: string
   readonly name: string
-  readonly phone?: string
 }
 
-/** Все магазины по алфавиту. Магазинов на рынке — сотни, не больше: держим в памяти целиком. */
+/** Все магазины по алфавиту (с учётом чисел: «№7» раньше «№14»). */
 export async function listShops(): Promise<Shop[]> {
   const list = await shops().toArray()
-  return list.sort((a, b) => a.name.localeCompare(b.name, 'ru'))
-}
-
-export async function getShop(id: string): Promise<Shop | undefined> {
-  return shops().get(id)
+  return list.sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }))
 }
 
 export async function createShop(input: NewShop): Promise<Shop> {
@@ -25,7 +20,6 @@ export async function createShop(input: NewShop): Promise<Shop> {
     id: crypto.randomUUID(),
     pavilionId: input.pavilionId,
     name: requireName(input.name, 'Магазин'),
-    phone: normalizeName(input.phone ?? ''),
   }
   await db.transaction('rw', ['pavilions', 'shops'], async () => {
     const pavilion = await db.table('pavilions').get(input.pavilionId)

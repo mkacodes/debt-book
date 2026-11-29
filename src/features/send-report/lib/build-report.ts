@@ -1,4 +1,5 @@
 import type { Pavilion } from '@/entities/pavilion'
+import type { Person } from '@/entities/person'
 import type { Shop } from '@/entities/shop'
 import type { Transaction } from '@/entities/transaction'
 import { calcDebt } from '@/entities/transaction'
@@ -11,7 +12,8 @@ export interface ReportTotals {
 }
 
 export interface ReportRow extends ReportTotals {
-  readonly shopId: string
+  readonly personId: string
+  readonly personName: string
   readonly shopName: string
 }
 
@@ -30,7 +32,8 @@ export interface DailyReport {
 export interface BuildReportInput {
   readonly pavilions: readonly Pavilion[]
   readonly shops: readonly Shop[]
-  /** Все операции всех магазинов — долг считается по всей истории. */
+  readonly persons: readonly Person[]
+  /** Все операции — долг считается по всей истории. */
   readonly transactions: readonly Transaction[]
   /** Отчётный день: [from, to). */
   readonly range: { readonly from: number; readonly to: number }
@@ -49,30 +52,30 @@ function sum(items: readonly ReportTotals[]): ReportTotals {
   )
 }
 
-const byName = <T extends { readonly name: string }>(a: T, b: T) =>
-  a.name.localeCompare(b.name, 'ru')
+const compareNames = (a: string, b: string) => a.localeCompare(b, 'ru', { numeric: true })
 
 /**
- * Дневной отчёт: по каждому павильону — магазины с «взято сегодня», «оплачено сегодня»
- * и текущим долгом на конец дня, плюс итоги. Отменённые операции не учитываются.
- * Павильоны без магазинов в отчёт не попадают.
+ * Дневной отчёт: по каждому павильону — все его люди (с магазином) с «дали в долг сегодня»,
+ * «оплатили сегодня» и текущим долгом на конец дня, плюс итоги. Отменённые операции не учитываются.
  */
 export function buildDailyReport({
   pavilions,
   shops,
+  persons,
   transactions,
   range,
 }: BuildReportInput): DailyReport {
-  const byShop = new Map<string, Transaction[]>()
+  const byPerson = new Map<string, Transaction[]>()
   for (const t of transactions) {
     if (t.createdAt >= range.to) continue // операции после отчётного дня не влияют на него
-    const list = byShop.get(t.shopId)
+    const list = byPerson.get(t.personId)
     if (list) list.push(t)
-    else byShop.set(t.shopId, [t])
+    else byPerson.set(t.personId, [t])
   }
+  const shopsById = new Map(shops.map((s) => [s.id, s]))
 
-  const rowFor = (shop: Shop): ReportRow => {
-    const list = byShop.get(shop.id) ?? []
+  const rowFor = (person: Person): ReportRow => {
+    const list = byPerson.get(person.id) ?? []
     let takenToday = 0
     let paidToday = 0
     for (const t of list) {
@@ -80,17 +83,28 @@ export function buildDailyReport({
       if (t.type === 'taken') takenToday += t.amount
       else paidToday += t.amount
     }
-    return { shopId: shop.id, shopName: shop.name, takenToday, paidToday, debt: calcDebt(list) }
+    return {
+      personId: person.id,
+      personName: person.name,
+      shopName: shopsById.get(person.shopId)?.name ?? '',
+      takenToday,
+      paidToday,
+      debt: calcDebt(list),
+    }
   }
 
-  const report = [...pavilions].sort(byName).flatMap((pavilion): PavilionReport[] => {
-    const rows = shops
-      .filter((s) => s.pavilionId === pavilion.id)
-      .sort(byName)
-      .map(rowFor)
-    if (rows.length === 0) return []
-    return [{ pavilionId: pavilion.id, pavilionName: pavilion.name, rows, total: sum(rows) }]
-  })
+  const report = [...pavilions]
+    .sort((a, b) => compareNames(a.name, b.name))
+    .map((pavilion): PavilionReport => {
+      const rows = persons
+        .filter((p) => shopsById.get(p.shopId)?.pavilionId === pavilion.id)
+        .map(rowFor)
+        .sort(
+          (a, b) =>
+            compareNames(a.shopName, b.shopName) || compareNames(a.personName, b.personName),
+        )
+      return { pavilionId: pavilion.id, pavilionName: pavilion.name, rows, total: sum(rows) }
+    })
 
   return { pavilions: report, total: sum(report.map((p) => p.total)) }
 }

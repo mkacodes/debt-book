@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 
@@ -12,57 +12,64 @@ const money = (text: string) => new RegExp(text.replaceAll(' ', '\\s'))
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const hero = (text: string) => screen.findByText(money(text), { selector: '.debt-hero__amount' })
 
 describe('приложение целиком', () => {
-  it('магазин → взял → оплата → отмена → главный экран', async () => {
+  it('павильон → магазин → человек → долг → оплата → отмена → главный экран', async () => {
     render(<App />)
-    await screen.findByText(/Магазинов пока нет/)
+    await screen.findByText(/Павильонов пока нет/)
 
-    // Новый магазин и павильон прямо из потока.
-    click(/^\s*Магазин$/)
-    type('Название магазина', 'Ахмад')
-    fireEvent.change(screen.getByPlaceholderText('Название павильона'), {
-      target: { value: 'Павильон 1' },
-    })
-    click('OK')
-    await screen.findByRole('button', { name: 'Павильон 1', pressed: true })
-    click('Создать магазин')
-    await screen.findByRole('heading', { name: 'Ахмад' })
-    expect(screen.getByText('Долга нет', { selector: '.debt-hero__amount' })).toBeTruthy()
+    // Павильон, магазин и человек создаются прямо из потока.
+    click(/^\s*Павильон$/)
+    type('Название павильона', 'Павильон 3')
+    click(/Добавить павильон/)
+    await screen.findByRole('heading', { name: 'Павильон 3' })
 
-    // Взял товар на «300к».
-    click(/Взял товар/)
-    type('Товар', 'Рис')
-    type('На какую сумму', '300к')
+    click(/Добавить магазин/)
+    type('Название магазина', 'Магазин №14')
+    click(/Добавить магазин/)
+    await screen.findByRole('heading', { name: 'Магазин №14' })
+
+    click(/Добавить человека/)
+    type('Имя', 'Ахмад ака')
+    click(/Добавить человека/)
+    await screen.findByRole('heading', { name: 'Ахмад ака' })
+    expect(await screen.findByText('Долга нет', { selector: '.debt-hero__amount' })).toBeTruthy()
+
+    // Долг «300к».
+    click(/^\s*Долг/)
+    type('Сумма долга', '300к')
     click(money('Записать долг 300 000 сум'))
-    await screen.findByRole('heading', { name: 'Ахмад' })
-    await screen.findByText(money('300 000'), { selector: '.debt-hero__amount' })
+    await hero('300 000')
 
     // Оплата быстрой кнопкой.
     click(/^\s*Оплата/)
     click(money('50 000'))
     click(money('Принять 50 000 сум'))
-    await screen.findByRole('heading', { name: 'Ахмад' })
-    await screen.findByText(money('250 000'), { selector: '.debt-hero__amount' })
+    await hero('250 000')
 
     // Отмена последней операции с подтверждением.
     click(/Отменить последнюю операцию/)
     await screen.findByText('Отменить эту операцию?')
     expect(screen.getByText('Оплата')).toBeTruthy()
     click('Да, отменить')
-    await screen.findByText(money('300 000'), { selector: '.debt-hero__amount' })
+    await hero('300 000')
     expect(screen.getByText(/отменено/)).toBeTruthy()
 
-    // Главный экран: магазин в недавних, с долгом.
+    // Назад: магазин и павильон показывают сумму долгов своих людей.
     click('Назад')
-    const recent = (await screen.findByText('Недавние')).closest('section')
-    if (!recent) throw new Error('нет блока «Недавние»')
-    await within(recent).findByText(money('300 000'), { selector: '.debt__amount' })
+    await screen.findByText('1 должник из 1 человека')
+    await hero('300 000')
+    click('Назад')
+    await screen.findByText('Долг по павильону')
+    await hero('300 000')
+    click('Назад')
+    await screen.findByText(/1 магазин · 1 должник/)
 
-    // Поиск.
-    fireEvent.change(screen.getByLabelText('Найти магазин'), { target: { value: 'ахм' } })
-    expect(screen.getAllByRole('button', { name: /Ахмад/ }).length).toBeGreaterThan(0)
-    fireEvent.change(screen.getByLabelText('Найти магазин'), { target: { value: 'нет такого' } })
-    expect(screen.getByText(/не найден/)).toBeTruthy()
+    // Поиск человека.
+    type('Найти человека', 'ахм')
+    expect(screen.getByRole('button', { name: /Ахмад ака/ })).toBeTruthy()
+    type('Найти человека', 'нет такого')
+    expect(screen.getByText(/Никого не нашли/)).toBeTruthy()
   })
 })

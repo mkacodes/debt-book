@@ -1,16 +1,17 @@
 import { createEffect, createEvent, createStore, sample } from 'effector'
-import { loadEmployeesFx } from '@/entities/employee'
 import { loadPavilionsFx } from '@/entities/pavilion'
+import { loadPersonsFx } from '@/entities/person'
 import { loadShopsFx } from '@/entities/shop'
+import { loadTransactionsFx } from '@/entities/transaction'
 import { requestPersistentStorage } from '@/shared/lib/storage'
 
 export const appStarted = createEvent()
 
 const persistFx = createEffect(() => requestPersistentStorage())
 
-// Справочники маленькие — грузим целиком при старте.
+// Справочники и лог операций держим в памяти целиком: долги считаются из них.
 const loadDirectoriesFx = createEffect(async () => {
-  await Promise.all([loadPavilionsFx(), loadShopsFx(), loadEmployeesFx()])
+  await Promise.all([loadPavilionsFx(), loadShopsFx(), loadPersonsFx(), loadTransactionsFx()])
 })
 
 export const $persisted = createStore<boolean | null>(null).on(persistFx.doneData, (_, v) => v)

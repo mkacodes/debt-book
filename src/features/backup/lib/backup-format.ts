@@ -1,16 +1,18 @@
-import type { Employee } from '@/entities/employee'
 import type { Pavilion } from '@/entities/pavilion'
+import type { Person } from '@/entities/person'
 import type { Shop } from '@/entities/shop'
 import type { Transaction } from '@/entities/transaction'
+import { migrateV1 } from '@/shared/api'
+import type { V1Employee, V1Shop, V1Transaction } from '@/shared/api'
 import { isMoney } from '@/shared/lib/money'
 
 export const BACKUP_FORMAT = 'debt-book-backup'
-export const BACKUP_VERSION = 1
+export const BACKUP_VERSION = 2
 
 export interface BackupData {
   readonly pavilions: readonly Pavilion[]
   readonly shops: readonly Shop[]
-  readonly employees: readonly Employee[]
+  readonly persons: readonly Person[]
   readonly transactions: readonly Transaction[]
 }
 
@@ -40,7 +42,7 @@ function fail(message: string): never {
   throw new BackupError(`Файл бэкапа повреждён: ${message}`)
 }
 
-function list(data: Obj, key: keyof BackupData): Obj[] {
+function list(data: Obj, key: string): Obj[] {
   const value = data[key]
   if (!Array.isArray(value)) fail(`нет списка «${key}»`)
   return value.map((item, index) => (isObj(item) ? item : fail(`${key}[${index}] — не объект`)))
@@ -64,15 +66,124 @@ function text(item: Obj, field: string, where: string, { required = true } = {})
   return value
 }
 
-function optionalText(item: Obj, field: string, where: string): { [k: string]: string } {
-  if (item[field] === undefined) return {}
-  return { [field]: text(item, field, where, { required: false }) }
+function money(item: Obj, where: string): number {
+  const amount = item['amount']
+  if (typeof amount !== 'number' || !isMoney(amount) || amount <= 0)
+    fail(`${where}: неверная сумма`)
+  return amount
+}
+
+function timestamps(item: Obj, where: string) {
+  const createdAt = item['createdAt']
+  if (!isTimestamp(createdAt)) fail(`${where}: неверное время`)
+  const cancelledAt = item['cancelledAt']
+  if (cancelledAt !== undefined && !isTimestamp(cancelledAt))
+    fail(`${where}: неверное время отмены`)
+  return { createdAt, ...(cancelledAt !== undefined ? { cancelledAt } : {}) }
+}
+
+function type(item: Obj, where: string): 'taken' | 'payment' {
+  const value = item['type']
+  if (value === 'taken' || value === 'payment') return value
+  return fail(`${where}: неизвестный тип ${String(value)}`)
+}
+
+function parsePavilions(data: Obj): Pavilion[] {
+  const raw = list(data, 'pavilions')
+  uniqueIds(raw, 'pavilions')
+  return raw.map((p, i) => ({ id: p['id'] as string, name: text(p, 'name', `павильон ${i + 1}`) }))
+}
+
+/** Проверка данных текущей версии: типы, уникальность id и все ссылки. */
+function parseV2Data(data: Obj): BackupData {
+  const pavilions = parsePavilions(data)
+  const pavilionIds = new Set(pavilions.map((p) => p.id))
+
+  const rawShops = list(data, 'shops')
+  const rawPersons = list(data, 'persons')
+  const rawTransactions = list(data, 'transactions')
+  const shopIds = uniqueIds(rawShops, 'shops')
+  const personIds = uniqueIds(rawPersons, 'persons')
+  uniqueIds(rawTransactions, 'transactions')
+
+  const shops: Shop[] = rawShops.map((s, i) => {
+    const where = `магазин ${i + 1}`
+    const pavilionId = text(s, 'pavilionId', where)
+    if (!pavilionIds.has(pavilionId)) fail(`${where}: павильон не найден`)
+    return { id: s['id'] as string, pavilionId, name: text(s, 'name', where) }
+  })
+
+  const persons: Person[] = rawPersons.map((p, i) => {
+    const where = `человек ${i + 1}`
+    const shopId = text(p, 'shopId', where)
+    if (!shopIds.has(shopId)) fail(`${where}: магазин не найден`)
+    const phone = p['phone'] === undefined ? '' : text(p, 'phone', where, { required: false })
+    return { id: p['id'] as string, shopId, name: text(p, 'name', where), phone }
+  })
+
+  const transactions: Transaction[] = rawTransactions.map((t, i) => {
+    const where = `операция ${i + 1}`
+    const personId = text(t, 'personId', where)
+    if (!personIds.has(personId)) fail(`${where}: человек не найден`)
+    const note =
+      t['note'] === undefined ? {} : { note: text(t, 'note', where, { required: false }) }
+    return {
+      id: t['id'] as string,
+      personId,
+      type: type(t, where),
+      amount: money(t, where),
+      ...timestamps(t, where),
+      ...note,
+    }
+  })
+
+  return { pavilions, shops, persons, transactions }
+}
+
+/** Бэкап первой версии (долг магазина, сотрудники) → данные текущей версии. */
+function parseV1Data(data: Obj): BackupData {
+  const pavilions = parsePavilions(data)
+  const shops: V1Shop[] = list(data, 'shops').map((s, i) => {
+    const where = `магазин ${i + 1}`
+    const phone = s['phone'] === undefined ? '' : text(s, 'phone', where, { required: false })
+    return {
+      id: text(s, 'id', where),
+      pavilionId: text(s, 'pavilionId', where),
+      name: text(s, 'name', where),
+      phone,
+    }
+  })
+  const employees: V1Employee[] = list(data, 'employees').map((e, i) => {
+    const where = `сотрудник ${i + 1}`
+    return {
+      id: text(e, 'id', where),
+      shopId: text(e, 'shopId', where),
+      name: text(e, 'name', where),
+    }
+  })
+  const transactions: V1Transaction[] = list(data, 'transactions').map((t, i) => {
+    const where = `операция ${i + 1}`
+    const optional = (field: 'employeeId' | 'product' | 'quantity') =>
+      t[field] === undefined ? {} : { [field]: text(t, field, where, { required: false }) }
+    return {
+      id: text(t, 'id', where),
+      shopId: text(t, 'shopId', where),
+      type: type(t, where),
+      amount: money(t, where),
+      ...timestamps(t, where),
+      ...optional('employeeId'),
+      ...optional('product'),
+      ...optional('quantity'),
+    }
+  })
+  const v2 = migrateV1({ shops, employees, transactions })
+  // Повторная полная проверка уже в новом виде: ссылки, уникальность.
+  return parseV2Data({ pavilions, ...v2 })
 }
 
 /**
- * Разбирает и проверяет JSON-бэкап: формат, версия, типы полей, уникальность id
- * и ссылки (магазин → павильон, сотрудник → магазин, операция → магазин/сотрудник).
- * Возвращает только известные поля — мусор из файла в базу не попадает.
+ * Разбирает и проверяет JSON-бэкап (версии 1 и 2). Возвращает данные в текущем
+ * формате и только известные поля — мусор из файла в базу не попадает.
  */
 export function parseBackup(json: string): Backup {
   let raw: unknown
@@ -84,95 +195,14 @@ export function parseBackup(json: string): Backup {
   if (!isObj(raw) || raw['format'] !== BACKUP_FORMAT) {
     throw new BackupError('Это не файл бэкапа «Тетради долгов»')
   }
-  if (raw['version'] !== BACKUP_VERSION) {
-    throw new BackupError(`Неподдерживаемая версия бэкапа: ${String(raw['version'])}`)
+  const version = raw['version']
+  if (version !== 1 && version !== 2) {
+    throw new BackupError(`Неподдерживаемая версия бэкапа: ${String(version)}`)
   }
   const exportedAt = raw['exportedAt']
   if (!isTimestamp(exportedAt)) fail('нет даты создания')
   const data = raw['data']
   if (!isObj(data)) fail('нет данных')
 
-  const rawPavilions = list(data, 'pavilions')
-  const rawShops = list(data, 'shops')
-  const rawEmployees = list(data, 'employees')
-  const rawTransactions = list(data, 'transactions')
-
-  const pavilionIds = uniqueIds(rawPavilions, 'pavilions')
-  const shopIds = uniqueIds(rawShops, 'shops')
-  uniqueIds(rawEmployees, 'employees')
-  uniqueIds(rawTransactions, 'transactions')
-
-  const pavilions: Pavilion[] = rawPavilions.map((p, i) => ({
-    id: p['id'] as string,
-    name: text(p, 'name', `павильон ${i + 1}`),
-  }))
-
-  const shops: Shop[] = rawShops.map((s, i) => {
-    const where = `магазин ${i + 1}`
-    const pavilionId = text(s, 'pavilionId', where)
-    if (!pavilionIds.has(pavilionId)) fail(`${where}: павильон не найден`)
-    return {
-      id: s['id'] as string,
-      pavilionId,
-      name: text(s, 'name', where),
-      phone: text(s, 'phone', where, { required: false }),
-    }
-  })
-
-  const employeeShop = new Map<string, string>()
-  const employees: Employee[] = rawEmployees.map((e, i) => {
-    const where = `сотрудник ${i + 1}`
-    const shopId = text(e, 'shopId', where)
-    if (!shopIds.has(shopId)) fail(`${where}: магазин не найден`)
-    const id = e['id'] as string
-    employeeShop.set(id, shopId)
-    return { id, shopId, name: text(e, 'name', where) }
-  })
-
-  const transactions: Transaction[] = rawTransactions.map((t, i) => {
-    const where = `операция ${i + 1}`
-    const shopId = text(t, 'shopId', where)
-    if (!shopIds.has(shopId)) fail(`${where}: магазин не найден`)
-
-    const amount = t['amount']
-    if (typeof amount !== 'number' || !isMoney(amount) || amount <= 0) {
-      fail(`${where}: неверная сумма`)
-    }
-    const createdAt = t['createdAt']
-    if (!isTimestamp(createdAt)) fail(`${where}: неверное время`)
-
-    const employeeId = t['employeeId']
-    if (employeeId !== undefined) {
-      if (!isId(employeeId) || employeeShop.get(employeeId) !== shopId) {
-        fail(`${where}: сотрудник не из этого магазина`)
-      }
-    }
-    const cancelledAt = t['cancelledAt']
-    if (cancelledAt !== undefined && !isTimestamp(cancelledAt))
-      fail(`${where}: неверное время отмены`)
-
-    const base = {
-      id: t['id'] as string,
-      shopId,
-      amount,
-      createdAt,
-      ...(employeeId !== undefined ? { employeeId } : {}),
-      ...(cancelledAt !== undefined ? { cancelledAt } : {}),
-    }
-    switch (t['type']) {
-      case 'payment':
-        return { ...base, type: 'payment' }
-      case 'taken':
-        return {
-          ...base,
-          type: 'taken',
-          ...optionalText(t, 'product', where),
-          ...optionalText(t, 'quantity', where),
-        }
-      default:
-        return fail(`${where}: неизвестный тип ${String(t['type'])}`)
-    }
-  })
-
-  return makeBackup({ pavilions, shops, employees, transactions }, exportedAt)
+  return makeBackup(version === 1 ? parseV1Data(data) : parseV2Data(data), exportedAt)
 }
