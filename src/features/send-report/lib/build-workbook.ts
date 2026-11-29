@@ -1,76 +1,60 @@
 import { utils, write } from 'xlsx'
 import type { WorkSheet } from 'xlsx'
-import type { DailyReport, ReportTotals } from './build-report'
+import type { DailyReport, PavilionReport } from './build-report'
 import { toSheetName } from './sheet-name'
 
 const MONEY_FORMAT = '#,##0'
 // Отрицательный долг — переплата: число остаётся числом (итоги считаются), но минус не виден.
 const DEBT_FORMAT = '#,##0;"переплата "#,##0;0'
 
-const HEADER = ['Магазин', 'Взято сегодня', 'Оплачено сегодня', 'Текущий долг'] as const
-const SUMMARY_HEADER = ['Павильон', 'Взято сегодня', 'Оплачено сегодня', 'Текущий долг'] as const
-const SUMMARY_SHEET = 'Сводка'
+const HEADER = [
+  'Магазин',
+  'Человек',
+  'Дали в долг сегодня',
+  'Оплатили сегодня',
+  'Текущий долг',
+] as const
+const FIRST_MONEY_COL = 2
+const DEBT_COL = 4
 
-type Row = readonly [string, number, number, number]
-
-const totalsRow = (label: string, t: ReportTotals): Row => [
-  label,
-  t.takenToday,
-  t.paidToday,
-  t.debt,
-]
-
-function makeSheet(
-  title: string,
-  header: readonly string[],
-  rows: readonly Row[],
-  total: Row,
-): WorkSheet {
+function pavilionSheet(pavilion: PavilionReport, dateLabel: string): WorkSheet {
+  const { total } = pavilion
   const sheet = utils.aoa_to_sheet([
-    [title],
+    [`${pavilion.pavilionName} — ${dateLabel}`],
     [],
-    [...header],
-    ...rows.map((r) => [...r]),
-    [...total],
+    [...HEADER],
+    ...pavilion.rows.map((r) => [r.shopName, r.personName, r.takenToday, r.paidToday, r.debt]),
+    ['Итого по павильону', '', total.takenToday, total.paidToday, total.debt],
   ])
-  const firstDataRow = 3 // 0-based: заголовок отчёта, пустая строка, шапка
-  const lastRow = firstDataRow + rows.length // строка итога
+  const firstDataRow = 3 // 0-based: заголовок, пустая строка, шапка
+  const lastRow = firstDataRow + pavilion.rows.length // строка итога
   for (let r = firstDataRow; r <= lastRow; r += 1) {
-    for (let c = 1; c <= 3; c += 1) {
+    for (let c = FIRST_MONEY_COL; c <= DEBT_COL; c += 1) {
       const cell = sheet[utils.encode_cell({ r, c })]
-      if (cell) cell.z = c === 3 ? DEBT_FORMAT : MONEY_FORMAT
+      if (cell) cell.z = c === DEBT_COL ? DEBT_FORMAT : MONEY_FORMAT
     }
   }
-  sheet['!cols'] = [{ wch: 28 }, { wch: 16 }, { wch: 18 }, { wch: 22 }]
+  sheet['!cols'] = [{ wch: 18 }, { wch: 24 }, { wch: 20 }, { wch: 18 }, { wch: 22 }]
   return sheet
 }
 
-/** Excel-файл отчёта: «Сводка» + лист на каждый павильон с итоговой строкой. */
+/** Один Excel-файл: лист на каждый павильон, в листе — список людей и итоговая строка. */
 export function buildWorkbook(report: DailyReport, dateLabel: string): ArrayBuffer {
   const workbook = utils.book_new()
-  const used = new Set<string>([SUMMARY_SHEET.toLowerCase()])
-
-  utils.book_append_sheet(
-    workbook,
-    makeSheet(
-      `Отчёт за ${dateLabel}`,
-      SUMMARY_HEADER,
-      report.pavilions.map((p) => totalsRow(p.pavilionName, p.total)),
-      totalsRow('Итого', report.total),
-    ),
-    SUMMARY_SHEET,
-  )
+  const used = new Set<string>()
 
   for (const pavilion of report.pavilions) {
     utils.book_append_sheet(
       workbook,
-      makeSheet(
-        `${pavilion.pavilionName} — ${dateLabel}`,
-        HEADER,
-        pavilion.rows.map((r) => totalsRow(r.shopName, r)),
-        totalsRow('Итого по павильону', pavilion.total),
-      ),
+      pavilionSheet(pavilion, dateLabel),
       toSheetName(pavilion.pavilionName, used),
+    )
+  }
+  if (report.pavilions.length === 0) {
+    utils.book_append_sheet(
+      workbook,
+      utils.aoa_to_sheet([[`Отчёт за ${dateLabel}`], [], ['Павильонов пока нет']]),
+      'Отчёт',
     )
   }
 

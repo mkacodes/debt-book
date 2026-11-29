@@ -1,7 +1,8 @@
 import { createEffect, createEvent, createStore, sample } from 'effector'
-import { loadEmployeesFx } from '@/entities/employee'
 import { loadPavilionsFx } from '@/entities/pavilion'
+import { loadPersonsFx } from '@/entities/person'
 import { loadShopsFx } from '@/entities/shop'
+import { loadTransactionsFx } from '@/entities/transaction'
 import { goHome } from '@/shared/lib/router'
 import { clearAllData, isDbEmpty, seedDemoData } from '../api/demo-repo'
 
@@ -22,5 +23,5 @@ sample({ clock: settingsOpened, target: checkEmptyFx })
 // После любой массовой замены — перечитываем справочники и уходим на главный экран.
 sample({
   clock: [seedDemoFx.done, clearAllFx.done],
-  target: [loadPavilionsFx, loadShopsFx, loadEmployeesFx, goHome],
+  target: [loadPavilionsFx, loadShopsFx, loadPersonsFx, loadTransactionsFx, goHome],
 })

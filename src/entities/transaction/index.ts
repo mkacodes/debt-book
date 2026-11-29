@@ -6,28 +6,21 @@ export type {
 } from './model/types'
 export { calcDebt, debtStatus } from './lib/calc-debt'
 export type { DebtStatus } from './lib/calc-debt'
-export { calcDebtsByShop } from './lib/calc-debts-by-shop'
 export type { NewTransaction } from './lib/build-transaction'
-export { describeTransaction } from './lib/describe-transaction'
+export { buildPersonStats, findLastActive, statsOf, totalsFor } from './lib/person-stats'
+export type { GroupTotals, PersonStats } from './lib/person-stats'
+export { debtText } from './lib/debt-text'
+export { personStatus } from './lib/person-status'
 export { findLastPayment, summarizeTransactions } from './lib/summarize'
 export type { TransactionsSummary } from './lib/summarize'
+export { listAllTransactions } from './api/transaction-repo'
 export {
-  getDebts,
-  listAllTransactions,
-  listRecentShopIds,
-  listTransactionsBetween,
-} from './api/transaction-repo'
-export {
-  $lastActiveTransaction,
-  $openedShopId,
-  $productSuggestions,
-  $shopDebt,
-  $shopTransactions,
+  $personStats,
+  $transactions,
   addTransactionFx,
   cancelTransactionFx,
-  loadProductSuggestionsFx,
-  shopOpened,
-} from './model/shop-transactions'
+  loadTransactionsFx,
+} from './model/transactions'
 export { DebtHero } from './ui/debt-hero'
 export { DebtLabel } from './ui/debt-label'
 export { TransactionRow } from './ui/transaction-row'

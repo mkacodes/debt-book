@@ -6,12 +6,12 @@ let seq = 0
 
 function taken(amount: number, extra: Partial<TakenTransaction> = {}): TakenTransaction {
   seq += 1
-  return { id: `t${seq}`, shopId: 'shop-1', type: 'taken', amount, createdAt: seq, ...extra }
+  return { id: `t${seq}`, personId: 'person-1', type: 'taken', amount, createdAt: seq, ...extra }
 }
 
 function payment(amount: number, extra: Partial<PaymentTransaction> = {}): PaymentTransaction {
   seq += 1
-  return { id: `p${seq}`, shopId: 'shop-1', type: 'payment', amount, createdAt: seq, ...extra }
+  return { id: `p${seq}`, personId: 'person-1', type: 'payment', amount, createdAt: seq, ...extra }
 }
 
 describe('calcDebt', () => {
@@ -58,8 +58,8 @@ describe('calcDebt', () => {
     expect(calcDebt(log)).toBe(2_500_000_001)
   })
 
-  it('product, quantity и employeeId не влияют на долг', () => {
-    const log = [taken(50_000, { product: 'рис', quantity: '2 мешка', employeeId: 'emp-1' })]
+  it('примечание не влияет на долг', () => {
+    const log = [taken(50_000, { note: 'Рис, 2 мешка' })]
     expect(calcDebt(log)).toBe(50_000)
   })
 

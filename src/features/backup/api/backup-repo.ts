@@ -6,13 +6,13 @@ import type { Backup } from '../lib/backup-format'
 /** Снимок всей базы. */
 export async function exportBackup(now: number = Date.now()): Promise<Backup> {
   return db.transaction('r', [...TABLES], async () => {
-    const [pavilions, shops, employees, transactions] = await Promise.all([
+    const [pavilions, shops, persons, transactions] = await Promise.all([
       db.table('pavilions').toArray(),
       db.table('shops').toArray(),
-      db.table('employees').toArray(),
+      db.table('persons').toArray(),
       db.table('transactions').orderBy('createdAt').toArray(),
     ])
-    return makeBackup({ pavilions, shops, employees, transactions }, now)
+    return makeBackup({ pavilions, shops, persons, transactions }, now)
   })
 }
 
@@ -22,7 +22,7 @@ export async function restoreBackup(backup: Backup): Promise<void> {
     await Promise.all(TABLES.map((table) => db.table(table).clear()))
     await db.table('pavilions').bulkAdd([...backup.data.pavilions])
     await db.table('shops').bulkAdd([...backup.data.shops])
-    await db.table('employees').bulkAdd([...backup.data.employees])
+    await db.table('persons').bulkAdd([...backup.data.persons])
     await db.table('transactions').bulkAdd([...backup.data.transactions])
   })
 }

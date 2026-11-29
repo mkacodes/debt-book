@@ -7,27 +7,24 @@ export type TransactionType = 'taken' | 'payment'
 interface TransactionBase {
   /** `crypto.randomUUID()` */
   readonly id: string
-  readonly shopId: string
-  /** Кто из сотрудников магазина брал товар / платил. Может быть неизвестен. */
-  readonly employeeId?: string
-  /** Целое число сумов (UZS), > 0. У 'taken' — итоговая сумма, введённая вручную. */
+  /** Чей это долг / чья оплата. */
+  readonly personId: string
+  /** Целое число сумов (UZS), > 0. */
   readonly amount: number
   /** Timestamp в мс. */
   readonly createdAt: number
   /** Timestamp отмены в мс. Есть — операция не участвует в расчёте долга. */
   readonly cancelledAt?: number
+  /** Примечание. Сейчас — только «товар, количество» из данных старой версии. */
+  readonly note?: string
 }
 
-/** Магазин взял товар в долг. */
+/** Человек взял в долг. */
 export interface TakenTransaction extends TransactionBase {
   readonly type: 'taken'
-  /** Свободный текст: «рис», «масло». Только для справки. */
-  readonly product?: string
-  /** Свободный текст: «2 мешка», «5 кг». Только для справки. */
-  readonly quantity?: string
 }
 
-/** Магазин внёс оплату. */
+/** Человек вернул деньги. */
 export interface PaymentTransaction extends TransactionBase {
   readonly type: 'payment'
 }

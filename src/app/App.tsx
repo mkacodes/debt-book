@@ -2,8 +2,12 @@ import { useUnit } from 'effector-react'
 import { useEffect } from 'react'
 import { CancelLastPage } from '@/pages/cancel-last'
 import { HomePage } from '@/pages/home'
+import { NewPavilionPage } from '@/pages/new-pavilion'
+import { NewPersonPage } from '@/pages/new-person'
 import { NewShopPage } from '@/pages/new-shop'
+import { PavilionPage } from '@/pages/pavilion'
 import { PaymentPage } from '@/pages/payment'
+import { PersonPage } from '@/pages/person'
 import { ReportPage } from '@/pages/report'
 import { SettingsPage } from '@/pages/settings'
 import { ShopPage } from '@/pages/shop'
@@ -18,16 +22,24 @@ function CurrentPage({ route, persisted }: { route: Route; persisted: boolean | 
   switch (route.name) {
     case 'home':
       return <HomePage />
+    case 'pavilion':
+      return <PavilionPage pavilionId={route.pavilionId} />
     case 'shop':
-      return <ShopPage key={route.shopId} shopId={route.shopId} />
+      return <ShopPage shopId={route.shopId} />
+    case 'person':
+      return <PersonPage key={route.personId} personId={route.personId} />
     case 'taken':
-      return <TakenPage shopId={route.shopId} />
+      return <TakenPage personId={route.personId} />
     case 'payment':
-      return <PaymentPage shopId={route.shopId} />
+      return <PaymentPage personId={route.personId} />
     case 'cancel':
-      return <CancelLastPage shopId={route.shopId} />
+      return <CancelLastPage personId={route.personId} />
+    case 'newPavilion':
+      return <NewPavilionPage />
     case 'newShop':
-      return <NewShopPage initialName={route.initialName} />
+      return <NewShopPage pavilionId={route.pavilionId} />
+    case 'newPerson':
+      return <NewPersonPage shopId={route.shopId} />
     case 'report':
       return <ReportPage />
     case 'settings':

@@ -3,11 +3,15 @@ import { createEvent, createStore } from 'effector'
 /** Все экраны приложения. Один экран — одно действие. */
 export type Route =
   | { readonly name: 'home' }
+  | { readonly name: 'pavilion'; readonly pavilionId: string }
   | { readonly name: 'shop'; readonly shopId: string }
-  | { readonly name: 'taken'; readonly shopId: string }
-  | { readonly name: 'payment'; readonly shopId: string }
-  | { readonly name: 'cancel'; readonly shopId: string }
-  | { readonly name: 'newShop'; readonly initialName?: string }
+  | { readonly name: 'person'; readonly personId: string }
+  | { readonly name: 'taken'; readonly personId: string }
+  | { readonly name: 'payment'; readonly personId: string }
+  | { readonly name: 'cancel'; readonly personId: string }
+  | { readonly name: 'newPavilion' }
+  | { readonly name: 'newShop'; readonly pavilionId: string }
+  | { readonly name: 'newPerson'; readonly shopId: string }
   | { readonly name: 'report' }
   | { readonly name: 'settings' }
 

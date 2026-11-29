@@ -16,7 +16,7 @@ export function reportCaption(report: DailyReport, dateLabel: string): string {
         : 'Долгов нет'
   return [
     `Отчёт за ${dateLabel}`,
-    `Взято сегодня: ${formatMoney(takenToday)}`,
+    `Дали в долг сегодня: ${formatMoney(takenToday)}`,
     `Оплачено сегодня: ${formatMoney(paidToday)}`,
     debtLine,
   ].join('\n')

@@ -250,6 +250,13 @@ a {
   font-weight: 600;
 }
 
+.btn--add {
+  min-height: 56px;
+  color: var(--c-payment);
+  font-size: 17px;
+  font-weight: 700;
+}
+
 .btn--ghost,
 .link-btn {
   min-height: 44px;
@@ -470,34 +477,40 @@ a {
   list-style: none;
 }
 
-.shop-row {
+.row {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 14px;
+  padding: 14px;
   border: none;
   border-radius: var(--r-lg);
   background: var(--c-card);
   text-align: left;
 }
 
-.shop-row__text {
+.row__text {
   display: flex;
   flex: 1;
   min-width: 0;
   flex-direction: column;
 }
 
-.shop-row__name {
-  font-size: 17px;
+.row__title {
+  font-size: 18px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.shop-row__meta {
+.row__subtitle {
   font-size: 14px;
   color: var(--c-muted);
+}
+
+.row__chevron {
+  display: flex;
+  flex: none;
+  color: #98a2b3;
 }
 
 .avatar {
@@ -505,11 +518,16 @@ a {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: var(--r-sm);
-  font-size: 17px;
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  font-size: 18px;
   font-weight: 800;
+}
+
+.avatar--ink {
+  background: var(--c-navy);
+  color: #fff;
 }
 
 .avatar--debt {
@@ -793,6 +811,11 @@ a {
   color: #fff;
 }
 
+.quick--taken.quick--active {
+  border-color: var(--c-taken);
+  background: var(--c-taken);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -862,6 +885,16 @@ a {
 
 .after--payment b {
   color: var(--c-payment-ink);
+}
+
+.after--taken {
+  border: none;
+  background: var(--c-taken-tint);
+  color: #7c2d12;
+}
+
+.after--taken b {
+  color: #7c2d12;
 }
 
 /* ── Отмена ────────────────────────────────────────────── */

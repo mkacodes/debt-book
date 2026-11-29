@@ -94,3 +94,11 @@ export const IconDatabase = icon(
     <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
   </>,
 )
+export const IconChevron = icon(<path d="M9 18l6-6-6-6" />, 2.4)
+export const IconDebt = icon(
+  <>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M12 7.5v9M7.5 12h9" />
+  </>,
+  2.2,
+)

@@ -9,7 +9,7 @@ export async function isDbEmpty(): Promise<boolean> {
 
 /**
  * Загружает пример — только в пустую базу, чтобы пример никогда не смешался
- * с настоящими данными. Возвращает число магазинов.
+ * с настоящими данными. Возвращает число людей.
  */
 export async function seedDemoData(now: number = Date.now()): Promise<number> {
   const data = buildDemoData(now)
@@ -19,10 +19,10 @@ export async function seedDemoData(now: number = Date.now()): Promise<number> {
     }
     await db.table('pavilions').bulkAdd(data.pavilions)
     await db.table('shops').bulkAdd(data.shops)
-    await db.table('employees').bulkAdd(data.employees)
+    await db.table('persons').bulkAdd(data.persons)
     await db.table('transactions').bulkAdd(data.transactions)
   })
-  return data.shops.length
+  return data.persons.length
 }
 
 export { clearDb as clearAllData }

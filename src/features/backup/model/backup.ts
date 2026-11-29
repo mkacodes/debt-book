@@ -1,7 +1,8 @@
 import { createEffect, sample } from 'effector'
-import { loadEmployeesFx } from '@/entities/employee'
 import { loadPavilionsFx } from '@/entities/pavilion'
+import { loadPersonsFx } from '@/entities/person'
 import { loadShopsFx } from '@/entities/shop'
+import { loadTransactionsFx } from '@/entities/transaction'
 import { downloadFile } from '@/shared/lib/download'
 import { goHome } from '@/shared/lib/router'
 import { createBackupFile, restoreBackup } from '../api/backup-repo'
@@ -21,5 +22,5 @@ export const restoreBackupFx = createEffect(async (file: File) => {
 
 sample({
   clock: restoreBackupFx.done,
-  target: [loadPavilionsFx, loadShopsFx, loadEmployeesFx, goHome],
+  target: [loadPavilionsFx, loadShopsFx, loadPersonsFx, loadTransactionsFx, goHome],
 })

@@ -7,7 +7,7 @@ beforeEach(clearDb)
 describe('демо-данные в базе', () => {
   it('загружаются в пустую базу и удаляются', async () => {
     expect(await isDbEmpty()).toBe(true)
-    expect(await seedDemoData()).toBe(12)
+    expect(await seedDemoData()).toBe(18)
     expect(await db.table('pavilions').count()).toBe(3)
     expect(await isDbEmpty()).toBe(false)
 

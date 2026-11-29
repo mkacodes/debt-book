@@ -18,7 +18,7 @@ export function BackupPanel() {
     try {
       const data = await restore(file)
       showToast({
-        text: `Восстановлено: ${data.shops.length} магазинов, ${data.transactions.length} операций`,
+        text: `Восстановлено: ${data.persons.length} чел., ${data.transactions.length} операций`,
       })
     } catch (error) {
       showToast({ text: errorMessage(error), kind: 'error' })
@@ -39,7 +39,7 @@ export function BackupPanel() {
           )
         }
       >
-        💾 Скачать бэкап
+        Скачать бэкап
       </Button>
 
       <input
@@ -71,7 +71,7 @@ export function BackupPanel() {
         </div>
       ) : (
         <Button variant="ghost" onClick={() => inputRef.current?.click()}>
-          📂 Восстановить из бэкапа
+          Восстановить из бэкапа
         </Button>
       )}
     </section>

@@ -8,7 +8,7 @@ export function ReportPreview({ report }: { readonly report: DailyReport }) {
     <>
       <div className="stats">
         <div className="stat">
-          <span className="stat__label">Взяли товара</span>
+          <span className="stat__label">Дали в долг</span>
           <span className="stat__value stat__value--taken">
             {formatAmount(report.total.takenToday)}
           </span>
