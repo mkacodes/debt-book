@@ -126,7 +126,7 @@ export function HomePage() {
           {pavilions.length === 0 ? (
             <p className="empty">
               Павильонов пока нет. Нажмите «Павильон» внизу, чтобы добавить первый, или загрузите
-              пример в{' '}
+              таблицу Excel в{' '}
               <button type="button" className="link-btn" onClick={() => go({ name: 'settings' })}>
                 настройках
               </button>
