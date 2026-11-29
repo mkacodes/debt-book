@@ -29,8 +29,8 @@ export function TelegramSettings() {
   }
 
   return (
-    <section className="form">
-      <h2 className="section-title">Telegram</h2>
+    <section className="card form">
+      <h2 className="card__title">Telegram</h2>
       <TextField
         label="Токен бота"
         value={token}

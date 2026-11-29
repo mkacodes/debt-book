@@ -1,5 +1,6 @@
 export type { DailyReport } from './lib/build-report'
 export {
+  $lastSentAt,
   $lastSentDay,
   $telegramConfig,
   $todayReport,

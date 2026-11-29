@@ -28,8 +28,8 @@ export function BackupPanel() {
   }
 
   return (
-    <section className="form">
-      <h2 className="section-title">Бэкап</h2>
+    <section className="card form">
+      <h2 className="card__title">Бэкап</h2>
       <Button
         variant="secondary"
         size="big"

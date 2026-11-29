@@ -1,7 +1,7 @@
 import { useUnit } from 'effector-react'
 import { useEffect, useState } from 'react'
 import { dayKey } from '@/shared/lib/date'
-import { Button } from '@/shared/ui'
+import { IconBell } from '@/shared/ui'
 import { isReminderDue } from '../lib/report-text'
 import { $lastSentDay } from '../model/send-report'
 
@@ -20,10 +20,11 @@ export function ReportReminder({ onOpen }: { readonly onOpen: () => void }) {
   if (!isReminderDue(now, lastSentDay, dayKey(now))) return null
   return (
     <div className="reminder">
-      <span>🔔 Отправить отчёт за сегодня</span>
-      <Button variant="primary" onClick={onOpen}>
+      <IconBell />
+      <span className="reminder__text">Пора отправить отчёт</span>
+      <button type="button" className="btn btn--ink" onClick={onOpen}>
         Отправить
-      </Button>
+      </button>
     </div>
   )
 }

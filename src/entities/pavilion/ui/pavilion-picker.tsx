@@ -32,34 +32,41 @@ export function PavilionPicker({ value, onChange }: PavilionPickerProps) {
   }
 
   return (
-    <div className="field">
-      <div className="field__label">Павильон</div>
+    <section className="group">
+      <h2 className="group__title">Павильон</h2>
       <Chips
         options={pavilions.map((p) => ({ id: p.id, label: p.name }))}
         value={value}
         onChange={onChange}
+        extra={
+          !adding && (
+            <button type="button" className="chip chip--add" onClick={() => setAdding(true)}>
+              + Новый павильон
+            </button>
+          )
+        }
       />
-      {adding ? (
-        <div className="field__row">
+      {adding && (
+        <div className="inline-add">
           <input
-            className="field__input"
+            className="input"
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Название павильона"
+            aria-label="Название павильона"
             autoFocus={pavilions.length > 0}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && name.trim()) void add()
+              if (event.key === 'Enter' && name.trim()) {
+                event.preventDefault()
+                void add()
+              }
             }}
           />
           <Button onClick={() => void add()} disabled={pending || !name.trim()}>
             OK
           </Button>
         </div>
-      ) : (
-        <Button variant="ghost" onClick={() => setAdding(true)}>
-          + Новый павильон
-        </Button>
       )}
-    </div>
+    </section>
   )
 }
