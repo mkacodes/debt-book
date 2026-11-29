@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react'
 
-export type ButtonVariant = 'primary' | 'taken' | 'payment' | 'secondary' | 'danger' | 'ghost'
+export type ButtonVariant =
+  'primary' | 'ink' | 'taken' | 'payment' | 'secondary' | 'danger' | 'ghost' | 'dashed'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant

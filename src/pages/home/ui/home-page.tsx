@@ -142,7 +142,12 @@ export function HomePage() {
         <>
           {shops.length === 0 && (
             <p className="empty">
-              Магазинов пока нет. Нажмите «Магазин» внизу, чтобы добавить первый.
+              Магазинов пока нет. Нажмите «Магазин» внизу, чтобы добавить первый, или загрузите
+              пример в{' '}
+              <button type="button" className="link-btn" onClick={() => go({ name: 'settings' })}>
+                настройках
+              </button>
+              .
             </p>
           )}
 
