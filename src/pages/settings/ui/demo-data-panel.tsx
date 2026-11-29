@@ -1,30 +1,37 @@
 import { useUnit } from 'effector-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@/shared/lib/errors'
 import { showToast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui'
-import { $dbEmpty, clearAllFx, seedDemoFx, settingsOpened } from '../model/demo'
+import {
+  $dbEmpty,
+  clearAllFx,
+  downloadExampleFx,
+  importExcelFx,
+  settingsOpened,
+} from '../model/demo'
 
-/** Пример для знакомства с приложением и полная очистка перед настоящей работой. */
+/** Загрузка должников из Excel (в пустую базу) и полная очистка. */
 export function DemoDataPanel() {
-  const [empty, opened, seed, seeding, clear, clearing] = useUnit([
+  const [empty, opened, downloadExample, importExcel, importing, clear, clearing] = useUnit([
     $dbEmpty,
     settingsOpened,
-    seedDemoFx,
-    seedDemoFx.pending,
+    downloadExampleFx,
+    importExcelFx,
+    importExcelFx.pending,
     clearAllFx,
     clearAllFx.pending,
   ])
   const [confirming, setConfirming] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     opened()
   }, [opened])
 
-  async function run(action: () => Promise<unknown>, success: string) {
+  async function run<T>(action: () => Promise<T>, success: (result: T) => string) {
     try {
-      await action()
-      showToast({ text: success })
+      showToast({ text: success(await action()) })
     } catch (error) {
       showToast({ text: errorMessage(error), kind: 'error' })
     } finally {
@@ -34,22 +41,38 @@ export function DemoDataPanel() {
 
   return (
     <section className="card form">
-      <h2 className="card__title">Пример и очистка</h2>
+      <h2 className="card__title">Загрузка из Excel</h2>
+      <p className="muted">
+        Таблица: павильон, магазин, человек, телефон, долг — одна строка на человека. Скачайте
+        пример: его можно загрузить сразу, чтобы попробовать, или вписать туда свою тетрадь.
+      </p>
+      <Button
+        variant="secondary"
+        size="big"
+        onClick={() => void run(downloadExample, () => 'Пример скачан')}
+      >
+        Скачать пример Excel
+      </Button>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file)
+            void run(
+              () => importExcel(file),
+              (count) => `Загружено людей: ${count}`,
+            )
+        }}
+      />
       {empty === true && (
-        <>
-          <p className="muted">
-            Чтобы попробовать приложение, загрузите пример: 3 павильона, 9 магазинов, 18 человек и
-            история за две недели.
-          </p>
-          <Button
-            variant="secondary"
-            size="big"
-            disabled={seeding}
-            onClick={() => void run(seed, 'Пример загружен')}
-          >
-            Загрузить пример
-          </Button>
-        </>
+        <Button size="big" disabled={importing} onClick={() => inputRef.current?.click()}>
+          {importing ? 'Загружаю…' : 'Загрузить из Excel'}
+        </Button>
       )}
 
       {empty === false &&
@@ -63,7 +86,7 @@ export function DemoDataPanel() {
               variant="danger"
               size="big"
               disabled={clearing}
-              onClick={() => void run(clear, 'Все данные удалены')}
+              onClick={() => void run(clear, () => 'Все данные удалены')}
             >
               Да, удалить всё
             </Button>
@@ -74,7 +97,8 @@ export function DemoDataPanel() {
         ) : (
           <>
             <p className="muted">
-              Закончили пробовать на примере? Удалите все данные и начните вести настоящий учёт.
+              Загрузить из Excel можно только в пустую базу. Закончили пробовать? Удалите все данные
+              и начните настоящий учёт.
             </p>
             <Button variant="dashed" onClick={() => setConfirming(true)}>
               Удалить все данные
