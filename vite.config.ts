@@ -18,5 +18,6 @@ export default defineConfig({
     // Для компонентных тестов: `// @vitest-environment jsdom` в файле.
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['./vitest.setup.ts'],
   },
 })
