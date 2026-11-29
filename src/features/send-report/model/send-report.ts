@@ -13,7 +13,7 @@ import type { DailyReport } from '../lib/build-report'
 import { reportCaption } from '../lib/report-text'
 
 const CONFIG_KEY = 'debt-book:telegram'
-const LAST_SENT_KEY = 'debt-book:last-report-day'
+const LAST_SENT_KEY = 'debt-book:last-report-at'
 
 function readConfig(): TelegramConfig | null {
   const raw = readJson(CONFIG_KEY) as Partial<TelegramConfig> | null
@@ -81,7 +81,7 @@ interface SendReportContext extends SendReportParams {
   readonly config: TelegramConfig | null
 }
 
-/** Формирует Excel за сегодня и отправляет его вместе с `extraFiles`. Возвращает день отчёта. */
+/** Формирует Excel за сегодня и отправляет его вместе с `extraFiles`. Возвращает время отправки. */
 export const sendReportFx = attach({
   source: { directory: $directory, config: $telegramConfig },
   mapParams: (params: SendReportParams, source) => ({ ...params, ...source }),
@@ -99,14 +99,22 @@ export const sendReportFx = attach({
       [excel, ...(await extraFiles(now))],
       reportCaption(report, formatDate(date)),
     )
-    return dayKey(date)
+    return now
   }),
 })
 
+function readLastSentAt(): number | null {
+  const value = readJson(LAST_SENT_KEY)
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : null
+}
+
+/** Когда отчёт отправлялся в последний раз (мс). */
+export const $lastSentAt = createStore<number | null>(readLastSentAt(), {
+  serialize: 'ignore',
+}).on(sendReportFx.doneData, (_, at) => at)
+
 /** День («2026-11-29»), за который отчёт уже отправлен. Для напоминания после 19:00. */
-export const $lastSentDay = createStore<string | null>(
-  (readJson(LAST_SENT_KEY) as string | null) ?? null,
-  { serialize: 'ignore' },
-).on(sendReportFx.doneData, (_, day) => day)
-const saveLastSentFx = createEffect((day: string) => writeJson(LAST_SENT_KEY, day))
+export const $lastSentDay = $lastSentAt.map((at) => (at === null ? null : dayKey(new Date(at))))
+
+const saveLastSentFx = createEffect((at: number) => writeJson(LAST_SENT_KEY, at))
 sample({ clock: sendReportFx.doneData, target: saveLastSentFx })

@@ -31,3 +31,29 @@ export function formatWhen(timestamp: number, now: number = Date.now()): string 
   if (timestamp >= yesterday && timestamp < today) return `вчера, ${time}`
   return `${formatDate(date)}, ${time}`
 }
+
+/** «14:05» */
+export function formatTime(timestamp: number): string {
+  return timeFormat.format(new Date(timestamp))
+}
+
+/** Заголовок дня в истории: «Сегодня» / «Вчера» / «27.11.2026». */
+export function dayLabel(timestamp: number, now: number = Date.now()): string {
+  const today = dayRange(new Date(now)).from
+  if (timestamp >= today && timestamp < today + DAY_MS) return 'Сегодня'
+  const yesterday = dayRange(new Date(today - 1)).from
+  if (timestamp >= yesterday && timestamp < today) return 'Вчера'
+  return formatDate(new Date(timestamp))
+}
+
+const longDate = new Intl.DateTimeFormat('ru-RU', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
+
+/** «Воскресенье, 29 ноября» */
+export function formatLongDate(date: Date): string {
+  const text = longDate.format(date)
+  return text.charAt(0).toLocaleUpperCase('ru-RU') + text.slice(1)
+}

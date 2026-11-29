@@ -7,12 +7,13 @@ import { $employees, createEmployeeFx } from '../model/employees'
 
 interface EmployeePickerProps {
   readonly shopId: string
+  readonly label: string
   readonly value: string | null
   readonly onChange: (employeeId: string | null) => void
 }
 
 /** Кто брал / платил — необязательно. Нового сотрудника можно добавить прямо здесь. */
-export function EmployeePicker({ shopId, value, onChange }: EmployeePickerProps) {
+export function EmployeePicker({ shopId, label, value, onChange }: EmployeePickerProps) {
   const [employees, create, pending] = useUnit([
     $employees,
     createEmployeeFx,
@@ -36,30 +37,41 @@ export function EmployeePicker({ shopId, value, onChange }: EmployeePickerProps)
   }
 
   return (
-    <div className="field">
-      <div className="field__label">Кто (необязательно)</div>
-      <Chips options={options} value={value} onChange={onChange} />
-      {adding ? (
-        <div className="field__row">
+    <section className="group">
+      <h2 className="group__title">{label}</h2>
+      <Chips
+        options={options}
+        value={value}
+        onChange={onChange}
+        extra={
+          !adding && (
+            <button type="button" className="chip chip--add" onClick={() => setAdding(true)}>
+              + Новый
+            </button>
+          )
+        }
+      />
+      {adding && (
+        <div className="inline-add">
           <input
-            className="field__input"
+            className="input"
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Имя сотрудника"
+            aria-label="Имя сотрудника"
             autoFocus
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && name.trim()) void add()
+              if (event.key === 'Enter' && name.trim()) {
+                event.preventDefault()
+                void add()
+              }
             }}
           />
           <Button onClick={() => void add()} disabled={pending || !name.trim()}>
             OK
           </Button>
         </div>
-      ) : (
-        <Button variant="ghost" onClick={() => setAdding(true)}>
-          + Новый сотрудник
-        </Button>
       )}
-    </div>
+    </section>
   )
 }

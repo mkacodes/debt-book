@@ -5,29 +5,24 @@ interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'on
   readonly label: string
   readonly value: string
   readonly onChange: (value: string) => void
-  /** Кнопки/подсказки справа от поля. */
-  readonly addon?: ReactNode
   readonly hint?: ReactNode
 }
 
-export function TextField({ label, value, onChange, addon, hint, ...props }: TextFieldProps) {
+export function TextField({ label, value, onChange, hint, ...props }: TextFieldProps) {
   const id = useId()
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
         {label}
       </label>
-      <div className="field__row">
-        <input
-          id={id}
-          className="field__input"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          autoComplete="off"
-          {...props}
-        />
-        {addon}
-      </div>
+      <input
+        id={id}
+        className="input"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        autoComplete="off"
+        {...props}
+      />
       {hint && <div className="field__hint">{hint}</div>}
     </div>
   )

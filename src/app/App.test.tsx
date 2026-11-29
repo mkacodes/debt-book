@@ -19,7 +19,7 @@ describe('приложение целиком', () => {
     await screen.findByText(/Магазинов пока нет/)
 
     // Новый магазин и павильон прямо из потока.
-    click('+ Новый магазин')
+    click(/^\s*Магазин$/)
     type('Название магазина', 'Ахмад')
     fireEvent.change(screen.getByPlaceholderText('Название павильона'), {
       target: { value: 'Павильон 1' },
@@ -28,36 +28,36 @@ describe('приложение целиком', () => {
     await screen.findByRole('button', { name: 'Павильон 1', pressed: true })
     click('Создать магазин')
     await screen.findByRole('heading', { name: 'Ахмад' })
-    expect(screen.getByText('Долга нет')).toBeTruthy()
+    expect(screen.getByText('Долга нет', { selector: '.debt-hero__amount' })).toBeTruthy()
 
     // Взял товар на «300к».
-    click('Взял товар')
+    click(/Взял товар/)
     type('Товар', 'Рис')
-    type('Сумма', '300к')
+    type('На какую сумму', '300к')
     click(money('Записать долг 300 000 сум'))
     await screen.findByRole('heading', { name: 'Ахмад' })
-    await screen.findByText(money('300 000 сум'), { selector: '.debt--big' })
+    await screen.findByText(money('300 000'), { selector: '.debt-hero__amount' })
 
     // Оплата быстрой кнопкой.
-    click('Оплата')
+    click(/^\s*Оплата/)
     click(money('50 000'))
     click(money('Принять 50 000 сум'))
     await screen.findByRole('heading', { name: 'Ахмад' })
-    await screen.findByText(money('250 000 сум'), { selector: '.debt--big' })
+    await screen.findByText(money('250 000'), { selector: '.debt-hero__amount' })
 
     // Отмена последней операции с подтверждением.
     click(/Отменить последнюю операцию/)
     await screen.findByText('Отменить эту операцию?')
     expect(screen.getByText('Оплата')).toBeTruthy()
     click('Да, отменить')
-    await screen.findByText(money('300 000 сум'), { selector: '.debt--big' })
+    await screen.findByText(money('300 000'), { selector: '.debt-hero__amount' })
     expect(screen.getByText(/отменено/)).toBeTruthy()
 
     // Главный экран: магазин в недавних, с долгом.
     click('Назад')
     const recent = (await screen.findByText('Недавние')).closest('section')
     if (!recent) throw new Error('нет блока «Недавние»')
-    await within(recent).findByText(money('300 000 сум'))
+    await within(recent).findByText(money('300 000'), { selector: '.debt__amount' })
 
     // Поиск.
     fireEvent.change(screen.getByLabelText('Найти магазин'), { target: { value: 'ахм' } })

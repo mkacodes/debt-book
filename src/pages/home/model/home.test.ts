@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { loadPavilionsFx } from '@/entities/pavilion'
 import { loadShopsFx } from '@/entities/shop'
 import { clearDb, db } from '@/shared/api'
-import { $debts, $recentShopIds, $results, homeOpened, queryChanged } from './home'
+import { $debts, $recentShopIds, $results, $summary, homeOpened, queryChanged } from './home'
 
 beforeEach(async () => {
   await clearDb()
@@ -22,8 +22,10 @@ beforeEach(async () => {
 describe('главный экран', () => {
   it('недавние магазины с долгами', async () => {
     const scope = fork()
-    await allSettled(homeOpened, { scope })
+    await allSettled(homeOpened, { scope, params: 2 })
     expect(scope.getState($recentShopIds)).toStrictEqual(['a', 'b'])
+    // «Сегодня» для now=2 — сутки, начинающиеся в местную полночь 01.01.1970: всё в них.
+    expect(scope.getState($summary)).toStrictEqual({ debt: 70, takenToday: 150, paidToday: 80 })
     expect(scope.getState($debts).get('a')).toBe(-30)
     expect(scope.getState($debts).get('b')).toBe(100)
   })

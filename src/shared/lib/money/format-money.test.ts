@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney } from './format-money'
+import { formatAmount, formatMoney } from './format-money'
 import { parseMoney } from './parse-money'
 
 const NBSP = ' '
@@ -25,5 +25,15 @@ describe('formatMoney', () => {
   it('отформатированную сумму можно снова распарсить (без «сум»)', () => {
     const formatted = formatMoney(1_234_567).replace(`${NBSP}сум`, '')
     expect(parseMoney(formatted)).toBe(1_234_567)
+  })
+})
+
+describe('formatAmount', () => {
+  it('без «сум»', () => {
+    expect(formatAmount(1_250_000)).toBe(`1${NBSP}250${NBSP}000`)
+  })
+
+  it('отказ на отрицательном', () => {
+    expect(() => formatAmount(-1)).toThrow(RangeError)
   })
 })

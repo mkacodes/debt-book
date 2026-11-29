@@ -3,18 +3,34 @@ import { useEffect, useState } from 'react'
 import { $employeesById } from '@/entities/employee'
 import { $pavilionsById } from '@/entities/pavilion'
 import { $shopsById } from '@/entities/shop'
+import type { Transaction } from '@/entities/transaction'
 import {
   $lastActiveTransaction,
   $shopDebt,
   $shopTransactions,
-  DebtLabel,
+  DebtHero,
+  findLastPayment,
   shopOpened,
   TransactionRow,
 } from '@/entities/transaction'
+import { dayLabel, formatTime, formatWhen } from '@/shared/lib/date'
+import { formatMoney } from '@/shared/lib/money'
 import { back, navigate } from '@/shared/lib/router'
-import { Button, Screen } from '@/shared/ui'
+import { IconBox, IconPhone, IconUndo, IconWallet, Screen } from '@/shared/ui'
 
 const HISTORY_PREVIEW = 20
+
+/** Операции (новые сверху) → группы по дням с заголовками «Сегодня», «Вчера», дата. */
+function groupByDay(list: readonly Transaction[], now: number) {
+  const groups: { label: string; items: Transaction[] }[] = []
+  for (const t of list) {
+    const label = dayLabel(t.createdAt, now)
+    const last = groups.at(-1)
+    if (last?.label === label) last.items.push(t)
+    else groups.push({ label, items: [t] })
+  }
+  return groups
+}
 
 export function ShopPage({ shopId }: { readonly shopId: string }) {
   const [shopsById, pavilionsById, employeesById, transactions, debt, last] = useUnit([
@@ -27,6 +43,7 @@ export function ShopPage({ shopId }: { readonly shopId: string }) {
   ])
   const [open, go, goBack] = useUnit([shopOpened, navigate, back])
   const [showAll, setShowAll] = useState(false)
+  const [now] = useState(() => Date.now())
 
   useEffect(() => {
     open(shopId)
@@ -41,61 +58,91 @@ export function ShopPage({ shopId }: { readonly shopId: string }) {
     )
   }
 
+  const lastPayment = findLastPayment(transactions)
   const visible = showAll ? transactions : transactions.slice(0, HISTORY_PREVIEW)
+  const phone = shop.phone.replace(/[^\d+]/g, '')
 
   return (
     <Screen
       title={shop.name}
-      subtitle={
-        <>
-          {pavilionsById.get(shop.pavilionId)?.name}
-          {shop.phone && (
-            <>
-              {' · '}
-              <a href={`tel:${shop.phone.replace(/[^\d+]/g, '')}`}>📞 {shop.phone}</a>
-            </>
-          )}
-        </>
-      }
+      subtitle={pavilionsById.get(shop.pavilionId)?.name}
       onBack={goBack}
+      actions={
+        phone && (
+          <a
+            className="icon-btn icon-btn--payment"
+            href={`tel:${phone}`}
+            aria-label={`Позвонить: ${shop.phone}`}
+          >
+            <IconPhone size={22} />
+          </a>
+        )
+      }
     >
-      <div className="debt-card">
-        <DebtLabel debt={debt} size="big" />
-      </div>
+      <DebtHero debt={debt}>
+        {lastPayment
+          ? `Последняя оплата: ${formatWhen(lastPayment.createdAt, now)}, ${formatMoney(lastPayment.amount)}`
+          : 'Оплат пока не было'}
+      </DebtHero>
 
-      <div className="actions actions--row">
-        <Button variant="taken" size="big" onClick={() => go({ name: 'taken', shopId })}>
-          Взял товар
-        </Button>
-        <Button variant="payment" size="big" onClick={() => go({ name: 'payment', shopId })}>
-          Оплата
-        </Button>
+      <div className="tiles">
+        <button
+          type="button"
+          className="tile tile--taken"
+          onClick={() => go({ name: 'taken', shopId })}
+        >
+          <IconBox size={32} />
+          <span className="tile__text">
+            <span className="tile__title">Взял товар</span>
+            <span className="tile__hint">долг растёт</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className="tile tile--payment"
+          onClick={() => go({ name: 'payment', shopId })}
+        >
+          <IconWallet size={32} />
+          <span className="tile__text">
+            <span className="tile__title">Оплата</span>
+            <span className="tile__hint">долг меньше</span>
+          </span>
+        </button>
       </div>
 
       {last && (
-        <Button variant="ghost" onClick={() => go({ name: 'cancel', shopId })}>
-          ↩︎ Отменить последнюю операцию
-        </Button>
+        <button
+          type="button"
+          className="btn btn--dashed"
+          onClick={() => go({ name: 'cancel', shopId })}
+        >
+          <IconUndo size={20} /> Отменить последнюю операцию
+        </button>
       )}
 
-      <h2 className="section-title">История</h2>
       {transactions.length === 0 ? (
-        <p className="muted">Операций пока нет.</p>
+        <p className="empty">Операций пока нет.</p>
       ) : (
-        <ul className="list">
-          {visible.map((t) => (
-            <TransactionRow
-              key={t.id}
-              transaction={t}
-              employeeName={t.employeeId ? employeesById.get(t.employeeId)?.name : undefined}
-            />
-          ))}
-        </ul>
+        groupByDay(visible, now).map((group) => (
+          <section key={group.label} className="group">
+            <h2 className="group__title">{group.label}</h2>
+            <ul className="list">
+              {group.items.map((t) => (
+                <TransactionRow
+                  key={t.id}
+                  transaction={t}
+                  when={formatTime(t.createdAt)}
+                  employeeName={t.employeeId ? employeesById.get(t.employeeId)?.name : undefined}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
       )}
       {!showAll && transactions.length > HISTORY_PREVIEW && (
-        <Button variant="ghost" onClick={() => setShowAll(true)}>
+        <button type="button" className="link-btn" onClick={() => setShowAll(true)}>
           Показать всю историю ({transactions.length})
-        </Button>
+        </button>
       )}
     </Screen>
   )

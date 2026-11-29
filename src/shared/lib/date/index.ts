@@ -1,1 +1,9 @@
-export { dayKey, dayRange, formatDate, formatWhen } from './date'
+export {
+  dayKey,
+  dayLabel,
+  dayRange,
+  formatDate,
+  formatLongDate,
+  formatTime,
+  formatWhen,
+} from './date'
